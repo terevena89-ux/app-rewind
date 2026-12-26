@@ -1,5 +1,9 @@
 # Journal des nouveautés — Rewind
 
+## 0.1.1 — 2026-12-26
+- Les cases remplies par Médiathèque sont en violet, « Ajouté automatiquement ». Choisir un état ou modifier le texte les fait passer dans ta couleur habituelle.
+- Dans « À dater », une pastille violette les signale aussi.
+
 ## 0.1.0 — 2026-12-26
 Première version.
 - Calendrier : un bloc par jour sur téléphone, un tableau jours × années sur PC. Années 2021 à 2025, réglables.

@@ -10,7 +10,7 @@ import {
 import { firebaseConfig } from "./firebase-config.js";
 import { chargerExcelJS, ajouterFeuille, telechargerClasseur, lireClasseur } from "./excel-style.js";
 
-const VERSION = "0.1.0", NOM_APPLI = "app-rewind";
+const VERSION = "0.1.1", NOM_APPLI = "app-rewind";
 const MODE_DEMO = new URLSearchParams(location.search).has("demo");
 
 // ---------- 1. Outils ----------
@@ -78,6 +78,11 @@ let C = normConfig();
 const J = new Map(), D = new Map();
 const ETAT = id => C.etats.find(e => e.id === id);
 const coul = s => "c-" + (ETAT(s)?.coul || "gris");
+// Untouched Médiathèque entries: shown as a pseudo-state (not in C.etats); choosing a state or typing turns them into normal cases
+const AUTO = { id: "auto", nom: "Ajouté automatiquement", coul: "violet" };
+const etatDe = o => o.auto ? AUTO.id : o.s;
+const coulDe = o => o.auto ? "c-" + AUTO.coul : coul(o.s);
+const aAuto = () => [...J.values()].some(o => o.auto);
 const vide = o => !o.t.trim() && !o.d.trim() && !o.g.length;
 
 let auth, db, refDonnees, refMois, refDater, uid = "", meta = {}, compteInfo = "";
@@ -199,7 +204,7 @@ addEventListener("online", majSynchro); addEventListener("offline", majSynchro);
 // Phone = A (one block per day), PC = B (days × years table). Same cells, only CSS and the header differ.
 const large = () => innerWidth > 700;
 const annees = () => Array.from({ length: C.a - C.de + 1 }, (_, i) => C.de + i);
-let filtre = null;
+let filtre = null, legendeAuto = false;
 const casePresente = k => document.querySelector(`.cell[data-k="${k}"]`);
 const elJour = (m, j) => $(`j${m}-${j}`);
 const emojis = g => g.map(n => C.tags[n]).filter(Boolean);
@@ -207,7 +212,7 @@ function htmlCase(a, m, j) {
   const an = `<span class="an">${pad(a % 100)}</span>`;
   if (!existe(a, m, j)) return `<span class="cell off">${an}</span>`;
   const k = cle(a, m, j), o = J.get(k), w = semaine(k);
-  return `<button type="button" class="cell${w % 6 ? "" : " we"}${o ? " " + coul(o.s) : ""}${filtre && o?.s === filtre ? " garde" : ""}" data-k="${k}" aria-label="${dateLongue(k)}${o ? " : " + esc(o.t || ETAT(o.s)?.nom) : ""}">${an}<span class="js">${JS[w]}</span><span class="tx">${o ? esc(o.t || o.d) : ""}</span>${o ? `${o.g.length ? `<span class="em">${esc(emojis(o.g).slice(0, 2).join(""))}</span>` : ""}${o.d && o.t ? ic("details", "det") : ""}` : ""}</button>`;
+  return `<button type="button" class="cell${w % 6 ? "" : " we"}${o ? " " + coulDe(o) : ""}${filtre && o && etatDe(o) === filtre ? " garde" : ""}" data-k="${k}" aria-label="${dateLongue(k)}${o ? " : " + esc(o.t || ETAT(o.s)?.nom) + (o.auto ? ", ajouté automatiquement" : "") : ""}">${an}<span class="js">${JS[w]}</span><span class="tx">${o ? esc(o.t || o.d) : ""}</span>${o ? `${o.g.length ? `<span class="em">${esc(emojis(o.g).slice(0, 2).join(""))}</span>` : ""}${o.d && o.t ? ic("details", "det") : ""}` : ""}</button>`;
 }
 const plein = (m, j) => { const l = annees().filter(a => existe(a, m, j)); return l.length > 0 && l.every(a => J.has(cle(a, m, j))); };
 function dessiner() {
@@ -224,8 +229,10 @@ function dessiner() {
   majJauges();
 }
 function dessinerLegende() {
-  if (filtre && !ETAT(filtre)) filtre = null;
-  $("leg").innerHTML = C.etats.map(e => `<button type="button" data-f="${esc(e.id)}" aria-pressed="${filtre === e.id}"><i class="pt c-${e.coul}"></i>${esc(e.nom)}</button>`).join("");
+  legendeAuto = aAuto();
+  const l = legendeAuto ? [...C.etats, AUTO] : C.etats;
+  if (filtre && !l.some(e => e.id === filtre)) { filtre = null; document.body.classList.remove("filtre"); }
+  $("leg").innerHTML = l.map(e => `<button type="button" data-f="${esc(e.id)}" aria-pressed="${filtre === e.id}"><i class="pt c-${e.coul}"></i>${esc(e.nom)}</button>`).join("");
 }
 function dessinerTout() { dessinerLegende(); dessiner(); }
 function majCase(k, anime) {
@@ -248,6 +255,7 @@ function taux(l, mois) {
 let jaugesPrevues = 0;
 function majJauges() {
   cancelAnimationFrame(jaugesPrevues);
+  if (aAuto() !== legendeAuto) dessinerLegende();
   jaugesPrevues = requestAnimationFrame(() => document.querySelectorAll("#mois i").forEach((e, i) => { e.style.transform = `scaleX(${taux(annees(), i + 1)})`; }));
 }
 function allerA(m, j, centre) {
@@ -446,8 +454,8 @@ function remplirBulle() {
 function colorerBulle() {
   if (!bulle) return;
   const { el, k } = bulle, o = J.get(k), dem = voisin(k, 1), od = dem && J.get(dem), f = n => el.querySelector(`[data-b="${n}"]`);
-  el.querySelector(".champs").className = "champs" + (o ? " " + coul(o.s) : "");
-  el.querySelectorAll("[data-s]").forEach(b => b.setAttribute("aria-pressed", b.dataset.s === o?.s));
+  el.querySelector(".champs").className = "champs" + (o ? " " + coulDe(o) : "");
+  el.querySelectorAll("[data-s]").forEach(b => b.setAttribute("aria-pressed", !!o && b.dataset.s === etatDe(o)));
   f("effacer").style.visibility = o ? "" : "hidden";
   f("recopier").disabled = !o || !dem || (!!od && !od.auto);
   f("haut").disabled = !voisin(k, -1); f("bas").disabled = !dem; f("an").disabled = !voisin(k, "an");
@@ -489,7 +497,7 @@ function ouvrirDater() {
   c.redessiner = () => {
     const s = simple(q.value), l = trisDater().filter(([, o]) => simple(`${o.t} ${o.d} ${o.g.join(" ")} ${quandTexte(o)}`).includes(s));
     q.parentElement.hidden = D.size < 9;
-    p.lastElementChild.innerHTML = l.map(([id, o]) => `<button type="button" class="ligne" data-id="${esc(id)}"><span class="q">${esc(quandTexte(o))}</span><span class="tx">${esc(o.t || o.d)}</span><span class="em">${esc(emojis(o.g).slice(0, 2).join(""))}</span></button>`).join("") || `<div class="rien">${D.size ? "Rien trouvé" : "Rien à dater"}</div>`;
+    p.lastElementChild.innerHTML = l.map(([id, o]) => `<button type="button" class="ligne" data-id="${esc(id)}"><span class="q">${esc(quandTexte(o))}</span>${o.auto ? `<i class="pt c-${AUTO.coul}"></i>` : ""}<span class="tx">${esc(o.t || o.d)}</span><span class="em">${esc(emojis(o.g).slice(0, 2).join(""))}</span></button>`).join("") || `<div class="rien">${D.size ? "Rien trouvé" : "Rien à dater"}</div>`;
   };
   q.oninput = c.redessiner;
   p.onclick = e => { const b = e.target.closest("[data-id]"); if (b) formDater(b.dataset.id); if (e.target.closest('[data-b="plus"]')) formDater(null); };
@@ -543,7 +551,7 @@ function chercher() {
   const mots = q.split(/\s+/), ok = o => { const s = simple(`${o.t} ${o.d} ${o.g.join(" ")}`); return mots.every(m => s.includes(m)); };
   const l = [...J].filter(([, o]) => ok(o)).sort(([a], [b]) => b.localeCompare(a)), n = l.length, dd = trisDater().filter(([, o]) => ok(o));
   const html = dd.map(([id, o]) => `<button type="button" class="ligne" data-id="${esc(id)}"><span class="q">À dater</span><span class="tx">${esc(o.t || o.d)}</span></button>`).join("")
-    + l.slice(0, 150).map(([k, o]) => `<button type="button" class="ligne" data-k="${k}"><i class="pt ${coul(o.s)}"></i><span class="q">${dateCourte(k)}</span><span class="tx">${esc(o.t || o.d || o.g.join(", "))}</span><span class="em">${esc(emojis(o.g).slice(0, 2).join(""))}</span></button>`).join("")
+    + l.slice(0, 150).map(([k, o]) => `<button type="button" class="ligne" data-k="${k}"><i class="pt ${coulDe(o)}"></i><span class="q">${dateCourte(k)}</span><span class="tx">${esc(o.t || o.d || o.g.join(", "))}</span><span class="em">${esc(emojis(o.g).slice(0, 2).join(""))}</span></button>`).join("")
     + (n > 150 ? `<div class="rien">150 premiers sur ${n}</div>` : "") || `<div class="rien">Rien trouvé</div>`;
   if (!coucheRes) {
     const p = elem("pop res");
@@ -562,7 +570,7 @@ function montrer(k) {
 function ouvrirEnsemble() {
   ecran("Vue d'ensemble", (z, c) => {
     z.innerHTML = annees().reverse().map(a => `<section><h3>${a}<span>${Math.round(taux([a]) * 100)} %</span></h3><div class="mg">${MOIS.map((x, i) => `<small>${x[0].toUpperCase()}</small>` + Array.from({ length: 31 }, (_, n) => {
-      const k = cle(a, i + 1, n + 1); return existe(a, i + 1, n + 1) ? `<button type="button" data-k="${k}" class="${J.has(k) ? coul(J.get(k).s) : ""}" title="${dateCourte(k)}" aria-label="${dateCourte(k)}"></button>` : "<i></i>"; }).join("")).join("")}</div></section>`).join("");
+      const k = cle(a, i + 1, n + 1); return existe(a, i + 1, n + 1) ? `<button type="button" data-k="${k}" class="${J.has(k) ? coulDe(J.get(k)) : ""}" title="${dateCourte(k)}" aria-label="${dateCourte(k)}"></button>` : "<i></i>"; }).join("")).join("")}</div></section>`).join("");
     z.onclick = e => { const b = e.target.closest("[data-k]"); if (b) { c.fermer(); montrer(b.dataset.k); } };
   }, "ens");
 }
@@ -759,7 +767,7 @@ async function exporter() {
     const cal = ajouterFeuille(cl, "Calendrier", [{ header: "Jour", key: "j", width: 14 }, ...l.map(a => ({ header: String(a), key: "a" + a, width: 34 }))],
       JOURS.map(([m, j]) => Object.fromEntries([["j", `${j} ${MOIS[m - 1]}`], ...l.map(a => ["a" + a, J.get(cle(a, m, j))?.t || ""])])));
     cal.views = [{ state: "frozen", xSplit: 1, ySplit: 1 }];
-    JOURS.forEach(([m, j], i) => l.forEach((a, c) => { const o = J.get(cle(a, m, j)); if (o) cal.getCell(i + 2, c + 2).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF" + PALETTE[ETAT(o.s)?.coul || "gris"][1].slice(1).toUpperCase() } }; }));
+    JOURS.forEach(([m, j], i) => l.forEach((a, c) => { const o = J.get(cle(a, m, j)); if (o) cal.getCell(i + 2, c + 2).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF" + PALETTE[coulDe(o).slice(2)][1].slice(1).toUpperCase() } }; }));
     const js = ajouterFeuille(cl, "Jours", [["Date", 12], ["Jour", 7], ["Titre", 44], ["Détails", 50], ["Tags", 24], ["État", 14], ["Auto", 7], ["Médiathèque", 16]].map(([h, w]) => ({ header: h, key: h, width: w })),
       [...J].sort(([a], [b]) => a.localeCompare(b)).map(([k, o]) => { const [a, m, j] = decoupe(k); return { Date: new Date(Date.UTC(a, m - 1, j)), Jour: JS[semaine(k)], Titre: o.t, "Détails": o.d, Tags: o.g.join(" ; "), "État": ETAT(o.s)?.nom || "", Auto: o.auto ? "Oui" : "", "Médiathèque": o.src.join(" ; ") }; }));
     js.getColumn("Date").numFmt = "dd/mm/yyyy";
