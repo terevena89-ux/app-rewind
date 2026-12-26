@@ -1,0 +1,10 @@
+# Journal des nouveautés — Rewind
+
+## 0.1.0 — 2026-12-26
+Première version.
+- Calendrier : un bloc par jour sur téléphone, un tableau jours × années sur PC. Années 2021 à 2025, réglables.
+- Case : titre, détails, tags avec emoji, état en couleur (réglable). Entrée passe au jour suivant, « Recopier au lendemain ».
+- « À dater » : événements dont la date reste à retrouver.
+- Vue d'ensemble, jauges par mois, recherche.
+- Lien avec Médiathèque : films, séries, jeux et livres ajoutés en provisoire.
+- Excel (export, import), hors ligne, thème, Notes.
