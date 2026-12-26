@@ -1,5 +1,8 @@
 # Journal des nouveautés — Rewind
 
+## 0.1.2 — 2026-12-26
+- Toucher à côté d’une bulle la ferme seulement ; il faut toucher une deuxième fois pour ouvrir une autre case.
+
 ## 0.1.1 — 2026-12-26
 - Les cases remplies par Médiathèque sont en violet, « Ajouté automatiquement ». Choisir un état ou modifier le texte les fait passer dans ta couleur habituelle.
 - Dans « À dater », une pastille violette les signale aussi.

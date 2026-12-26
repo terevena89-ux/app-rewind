@@ -10,7 +10,7 @@ import {
 import { firebaseConfig } from "./firebase-config.js";
 import { chargerExcelJS, ajouterFeuille, telechargerClasseur, lireClasseur } from "./excel-style.js";
 
-const VERSION = "0.1.1", NOM_APPLI = "app-rewind";
+const VERSION = "0.1.2", NOM_APPLI = "app-rewind";
 const MODE_DEMO = new URLSearchParams(location.search).has("demo");
 
 // ---------- 1. Outils ----------
@@ -286,7 +286,7 @@ addEventListener("resize", () => { if (large() !== etaitLarge) { etaitLarge = la
 
 // ---------- 4. Couches (windows, back button, toast) ----------
 let couches = [];
-function couche(contenu, { fonce = true, avant, dehors } = {}) {
+function couche(contenu, { fonce = true, avant } = {}) {
   const el = elem("couche" + (fonce ? " fonce" : ""));
   el.style.zIndex = 20 + couches.length;
   el.append(contenu);
@@ -294,7 +294,7 @@ function couche(contenu, { fonce = true, avant, dehors } = {}) {
   couches.push(c);
   c.jeton = GardeFiche.ouvrir(() => { c.fermer(); return true; });
   el.addEventListener("click", e => {
-    if (e.target === el) { c.fermer(); dehors?.(e); }
+    if (e.target === el) c.fermer();
     else if (e.target.closest('[data-a="fermer"]')) c.fermer();
   });
   document.body.append(el);
@@ -405,8 +405,7 @@ function ouvrirBulle(k, clavier) {
   if (bulle) quitterCase();
   else {
     const el = elem("bulle");
-    const c = couche(el, { fonce: false, avant: () => { quitterCase(); bulle = null; },
-      dehors: e => { const s = document.elementFromPoint(e.clientX, e.clientY)?.closest("button.cell"); if (s) ouvrirBulle(s.dataset.k); } });   // tap another cell: straight to it
+    const c = couche(el, { fonce: false, avant: () => { quitterCase(); bulle = null; } });   // outside tap only closes (user choice): no jump to the cell underneath
     bulle = { el, c };
   }
   bulle.k = k; bulle.src = [...(J.get(k)?.src || [])];
