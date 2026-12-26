@@ -1,13 +1,13 @@
 // Service worker : garde une copie des fichiers pour ouvrir l'appli sans réseau.
 // À CHAQUE NOUVELLE VERSION : changer le numéro ci-dessous.
-const CACHE = "rewind-v0.1.2";
+const CACHE = "rewind-v0.1.3";
 // Fixed-version libs: own cache kept across updates, else an update wipes Firebase (blank page offline)
 const LIBS = "rewind-libs";
 const LIBS_DEPART = ["app", "auth", "firestore"].map(m => `https://www.gstatic.com/firebasejs/12.4.0/firebase-${m}.js`);
 const bonne = rep => rep && (rep.ok || rep.type === "opaque");
 
 const FICHIERS = [
-  "./", "index.html", "style.css", "app.js", "champs-mobile.js", "garde-fiche.js", "notes-idees.js", "reglages-communs.js", "CHANGELOG.md",
+  "./", "index.html", "style.css", "app.js", "evenements.js", "champs-mobile.js", "garde-fiche.js", "notes-idees.js", "reglages-communs.js", "CHANGELOG.md",
   "excel-style.js", "firebase-config.js", "manifest.json",
   "icones/icone.svg", "icones/icone-192.png"
 ];

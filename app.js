@@ -1,6 +1,6 @@
 // Rewind — what I did each day, one line per year.
 // Sections: 1 Outils  2 Données + synchro  3 Calendrier  4 Couches  5 Bulle  6 À dater  7 Recherche + ensemble
-//           8 Médiathèque  9 Réglages  10 Excel  11 Démo  12 Démarrage
+//           8 Médiathèque  9 Réglages  10 Excel  11 Démo  12 Démarrage  13 Événements
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js";
 import {
@@ -8,9 +8,10 @@ import {
   doc, collection, onSnapshot, setDoc, deleteDoc, deleteField, arrayUnion, arrayRemove
 } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
+import { EVENEMENTS } from "./evenements.js";
 import { chargerExcelJS, ajouterFeuille, telechargerClasseur, lireClasseur } from "./excel-style.js";
 
-const VERSION = "0.1.2", NOM_APPLI = "app-rewind";
+const VERSION = "0.1.3", NOM_APPLI = "app-rewind";
 const MODE_DEMO = new URLSearchParams(location.search).has("demo");
 
 // ---------- 1. Outils ----------
@@ -33,6 +34,7 @@ const semaine = k => { const [a, m, j] = decoupe(k); return new Date(a, m - 1, j
 const dateLongue = k => { const [a, m, j] = decoupe(k); return `${JS[semaine(k)]} ${j} ${MOIS[m - 1]} ${a}`; };
 const dateCourte = k => { const [a, m, j] = decoupe(k); return `${j} ${MC[m - 1]} ${a}`; };
 const SVG = {
+  globe: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M4 12h16M12 4c5 5 5 11 0 16M12 4c-5 5-5 11 0 16",
   fermer: "M6 6l12 12M18 6L6 18", droite: "M5 12h14M13 6l6 6-6 6", bas: "M12 5v14M6 13l6 6 6-6", haut: "M12 19V5M6 11l6-6 6 6", retour: "M5 12h14M5 12l6 6M5 12l6-6",
   gomme: "M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5", details: "M5 7h14M5 12h14M5 17h8", plus: "M12 5v14M5 12h14", chevron: "M9 6l6 6-6 6", film: "M4 5h16v14H4zM10 9l5 3-5 3z"
 };
@@ -40,7 +42,7 @@ const ic = (n, cls = "") => `<svg viewBox="0 0 24 24" class="${cls}" aria-hidden
 const btnX = `<button class="ic x" type="button" data-a="fermer" aria-label="Fermer">${ic("fermer")}</button>`;
 
 // Device settings (not synced)
-let R = { theme: "auto", animations: "completes", vibration: true, pos: "" };
+let R = { theme: "auto", animations: "completes", vibration: true, pos: "", evenements: true };
 try { R = { ...R, ...(JSON.parse(localStorage.getItem("rewind-reglages")) || {}) }; } catch (e) {}
 function regler(k, v) { R[k] = v; try { localStorage.setItem("rewind-reglages", JSON.stringify(R)); } catch (e) {} }
 const vibre = m => { if (R.vibration && navigator.vibrate) try { navigator.vibrate(m); } catch (e) {} };
@@ -200,6 +202,11 @@ function majSynchro() {
 }
 addEventListener("online", majSynchro); addEventListener("offline", majSynchro);
 
+// ---------- 13. Événements (world + France, grey, read only; fixed list in evenements.js, never stored with my entries) ----------
+const evts = k => R.evenements && EVENEMENTS[k] || [];
+const htmlEvts = l => l.length ? `<div class="evl">${l.map(t => `<a target="_blank" rel="noopener" href="https://fr.wikipedia.org/w/index.php?search=${encodeURIComponent(t.slice(2))}"><i>${t[0] === "F" ? "France" : "Monde"}</i><span>${esc(t.slice(2))}</span></a>`).join("")}</div>` : "";
+const majBoutonEvts = () => document.querySelector('[data-a="evenements"]').setAttribute("aria-pressed", !!R.evenements);
+
 // ---------- 3. Calendrier ----------
 // Phone = A (one block per day), PC = B (days × years table). Same cells, only CSS and the header differ.
 const large = () => innerWidth > 700;
@@ -211,8 +218,8 @@ const emojis = g => g.map(n => C.tags[n]).filter(Boolean);
 function htmlCase(a, m, j) {
   const an = `<span class="an">${pad(a % 100)}</span>`;
   if (!existe(a, m, j)) return `<span class="cell off">${an}</span>`;
-  const k = cle(a, m, j), o = J.get(k), w = semaine(k);
-  return `<button type="button" class="cell${w % 6 ? "" : " we"}${o ? " " + coulDe(o) : ""}${filtre && o && etatDe(o) === filtre ? " garde" : ""}" data-k="${k}" aria-label="${dateLongue(k)}${o ? " : " + esc(o.t || ETAT(o.s)?.nom) + (o.auto ? ", ajouté automatiquement" : "") : ""}">${an}<span class="js">${JS[w]}</span><span class="tx">${o ? esc(o.t || o.d) : ""}</span>${o ? `${o.g.length ? `<span class="em">${esc(emojis(o.g).slice(0, 2).join(""))}</span>` : ""}${o.d && o.t ? ic("details", "det") : ""}` : ""}</button>`;
+  const k = cle(a, m, j), o = J.get(k), w = semaine(k), ev = evts(k);
+  return `<button type="button" class="cell${w % 6 ? "" : " we"}${o ? " " + coulDe(o) : ""}${filtre && o && etatDe(o) === filtre ? " garde" : ""}" data-k="${k}" aria-label="${dateLongue(k)}${o ? " : " + esc(o.t || ETAT(o.s)?.nom) + (o.auto ? ", ajouté automatiquement" : "") : ""}${ev.length ? `, événements : ${esc(ev.map(t => t.slice(2)).join(", "))}` : ""}">${an}<span class="js">${JS[w]}</span><span class="tx${o ? "" : " evt"}">${esc(o ? o.t || o.d : (ev[0] || "").slice(2))}</span>${!o && ev.length > 1 ? `<span class="evn">+${ev.length - 1}</span>` : ""}${o ? `${o.g.length ? `<span class="em">${esc(emojis(o.g).slice(0, 2).join(""))}</span>` : ""}${o.d && o.t ? ic("details", "det") : ""}${ev.length ? ic("globe", "det") : ""}` : ""}</button>`;
 }
 const plein = (m, j) => { const l = annees().filter(a => existe(a, m, j)); return l.length > 0 && l.every(a => J.has(cle(a, m, j))); };
 function dessiner() {
@@ -420,7 +427,7 @@ function remplirBulle() {
   const { k, el } = bulle, o = () => J.get(k) || { t: "", d: "", g: [], s: "" }, dem = voisin(k, 1);
   const prop = proposes(k);
   el.innerHTML = `<div class="bt"><span>${dateLongue(k)}</span><button class="ic" type="button" data-b="effacer" aria-label="Effacer">${ic("gomme")}</button>${btnX}</div>
-    <div class="champs"><textarea class="t" rows="1" placeholder="Ce jour-là…" aria-label="Titre" enterkeyhint="next"></textarea><textarea class="d" rows="1" placeholder="Détails" aria-label="Détails"></textarea></div>
+    ${htmlEvts(evts(k))}<div class="champs"><textarea class="t" rows="1" placeholder="Ce jour-là…" aria-label="Titre" enterkeyhint="next"></textarea><textarea class="d" rows="1" placeholder="Détails" aria-label="Détails"></textarea></div>
     ${prop.length ? `<div class="media">${prop.map((e, i) => `<button type="button" data-ev="${i}">${ic("film")}<span class="tx">${esc(e.texte)}</span>${ic("plus")}</button>`).join("")}</div>` : ""}
     <div class="z"></div>
     <div class="etats">${C.etats.map(e => `<button type="button" class="c-${e.coul}" data-s="${esc(e.id)}">${esc(e.nom)}</button>`).join("")}</div>
@@ -848,6 +855,7 @@ let rechargerApres = false;
 $("btn-connexion").onclick = seConnecter;
 document.querySelector(".l1").onclick = e => {
   const a = e.target.closest("[data-a]")?.dataset.a;
+  if (a === "evenements") { regler("evenements", !R.evenements); majBoutonEvts(); dessiner(); }
   if (a === "dater") ouvrirDater(); if (a === "ensemble") ouvrirEnsemble(); if (a === "reglages") ouvrirReglages();
   if (a === "aujourdhui") { const d = new Date(); allerA(d.getMonth() + 1, d.getDate(), true); }
 };
@@ -862,7 +870,7 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
     if (couches.length) rechargerApres = true; else location.reload();
   });
 }
-majVue();
+majVue(); majBoutonEvts();
 const posDepart = R.pos;
 function reprendrePos() { if (posDepart) allerA(...posDepart.split("-").map(Number)); majMois(); }
 if (MODE_DEMO) demarrerDemo(); else { demarrerFirebase(); dessinerTout(); }

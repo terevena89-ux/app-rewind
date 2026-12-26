@@ -109,6 +109,15 @@ footer button[aria-pressed="true"] { background:var(--accent); color:var(--surAc
 .media button { display:flex; align-items:center; gap:6px; padding:7px 9px; border:1px dashed var(--trait); border-radius:7px; font-size:13px; text-align:left; }
 .media svg { width:15px; height:15px; color:var(--discret); }
 
+/* ---------- Événements ---------- */
+[data-a="evenements"][aria-pressed="true"] { color:var(--accent); background:color-mix(in srgb, var(--accent) 16%, transparent); }
+.evt { color:var(--discret); }
+.evn { flex:none; margin-left:5px; font-size:11px; color:var(--discret); }
+.evl { margin:0 6px 5px; }
+.evl a { display:flex; align-items:center; gap:8px; min-height:32px; padding:3px 6px; border-radius:7px; color:var(--discret); text-decoration:none; font-size:13px; line-height:1.2; }
+.evl a:hover { background:var(--fond); }
+.evl i { font-style:normal; font-size:11px; width:42px; flex:none; font-weight:600; }
+
 /* ---------- Fenêtres ---------- */
 .pop { left:50%; top:calc(var(--vvt, 0px) + var(--vvh, 100vh) / 2); transform:translate(-50%,-50%); width:min(460px, calc(100vw - 24px)); max-height:min(75vh, calc(var(--vvh, 100vh) - 12px)); display:flex; flex-direction:column; }
 .pop .corps { overflow-y:auto; overscroll-behavior:contain; padding:0 8px 8px; min-height:0; }
